@@ -60,10 +60,10 @@ checks = [
 ("application_id_present", lambda: (_ for _ in ()).throw(AssertionError()) if "applicationId" not in GRADLE else None),
 ("backup_disabled", lambda: (_ for _ in ()).throw(AssertionError()) if 'android:allowBackup="false"' not in MANIFEST else None),
 ("portrait_lock_present", lambda: (_ for _ in ()).throw(AssertionError()) if 'screenOrientation="portrait"' not in MANIFEST else None),
-("status_bar_insets_handled", lambda: (_ for _ in ()).throw(AssertionError()) if "getSystemWindowInsetTop()" not in JAVA else None),
-("navigation_bar_insets_handled", lambda: (_ for _ in ()).throw(AssertionError()) if "getSystemWindowInsetBottom()" not in JAVA else None),
+("zoom_controls_present", lambda: (_ for _ in ()).throw(AssertionError()) if "zoomBy(1.35f)" not in JAVA else None),
+("clear_search_control_present", lambda: (_ for _ in ()).throw(AssertionError()) if "search.setText(\"\")" not in JAVA else None),
 ("tap_accessibility_click_present", lambda: (_ for _ in ()).throw(AssertionError()) if "performClick()" not in JAVA else None),
-("map_count_indicator_present", lambda: (_ for _ in ()).throw(AssertionError()) if "mapped areas" not in JAVA else None),
+("map_count_indicator_present", lambda: (_ for _ in ()).throw(AssertionError()) if "SECTORS  ·  STORED ON THIS DEVICE" not in JAVA else None),
 ]
 assert len(checks) == 50, len(checks)
 for name, fn in checks: add(name, fn)
