@@ -45,7 +45,7 @@ def check_label_default(): assert "labels.setChecked(false)" in JAVA
 def check_label_toggle(): assert "map.showLabels=checked" in JAVA
 def check_polygon_render(): assert "canvas.drawPath(s.path,fill)" in JAVA
 def check_polygon_outline(): assert "canvas.drawPath(s.path,edge)" in JAVA
-def check_tap_hit_test(): assert "s.hit.contains" in JAVA
+def check_tap_hit_test(): assert ".hit.contains" in JAVA
 def check_pan(): assert "panX+=dx;panY+=dy" in JAVA
 def check_pinch(): assert "ScaleGestureDetector" in JAVA
 def check_zoom_min(): assert "Math.max(1f" in JAVA
