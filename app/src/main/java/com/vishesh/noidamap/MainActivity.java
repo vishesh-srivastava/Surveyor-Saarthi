@@ -154,7 +154,7 @@ public final class MainActivity extends Activity {
 
     private final class Sector {
         final String name; final ArrayList<float[]> coordinates=new ArrayList<>();
-        final Path path=new Path(); final Region hit=new Region(); float cx,cy;
+        final Path path=new Path(); final Region hit=new Region(); float cx,cy,centerLon,centerLat;
         Sector(String n){name=n;}
     }
 
@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
                         if(sector.coordinates.size()<3) continue;
                         float sx=0,sy=0;
                         for(float[] xy:sector.coordinates) { sx+=xy[0]; sy+=xy[1]; }
-                        sector.cx=sx/sector.coordinates.size(); sector.cy=sy/sector.coordinates.size();
+                        sector.centerLon=sx/sector.coordinates.size(); sector.centerLat=sy/sector.coordinates.size();
                         sectors.add(sector);
                     }
                     sectors.sort((a,b)->a.name.compareToIgnoreCase(b.name));
@@ -250,7 +250,7 @@ public final class MainActivity extends Activity {
                 s.path.close(); RectF bounds=new RectF();s.path.computeBounds(bounds,true);
                 Region clip=new Region((int)bounds.left-2,(int)bounds.top-2,(int)bounds.right+3,(int)bounds.bottom+3);
                 s.hit.setPath(s.path,clip);
-                s.cx=left+(s.cx-minLon)*factor; s.cy=top+(maxLat-s.cy)*factor;
+                s.cx=left+(s.centerLon-minLon)*factor; s.cy=top+(maxLat-s.centerLat)*factor;
             }
             panX=0;panY=0;zoom=1;
         }
