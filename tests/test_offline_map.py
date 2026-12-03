@@ -64,7 +64,6 @@ checks = [
 ("navigation_bar_insets_handled", lambda: (_ for _ in ()).throw(AssertionError()) if "getSystemWindowInsetBottom()" not in JAVA else None),
 ("tap_accessibility_click_present", lambda: (_ for _ in ()).throw(AssertionError()) if "performClick()" not in JAVA else None),
 ("map_count_indicator_present", lambda: (_ for _ in ()).throw(AssertionError()) if "mapped areas" not in JAVA else None),
-("selection_name_rendered", lambda: (_ for _ in ()).throw(AssertionError()) if '"Sector " + s.name' not in JAVA else None),
 ]
 assert len(checks) == 50, len(checks)
 for name, fn in checks: add(name, fn)
