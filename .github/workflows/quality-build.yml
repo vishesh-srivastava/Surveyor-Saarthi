@@ -62,6 +62,7 @@ jobs:
             adb pull /sdcard/window.xml /tmp/window.xml >/dev/null
             grep -q 'NOIDA' /tmp/window.xml
             grep -q 'SECTOR ATLAS' /tmp/window.xml
+            grep -q '189 SECTORS' /tmp/window.xml
             python3 - <<'PY'
             import re, subprocess, xml.etree.ElementTree as ET
             root=ET.parse('/tmp/window.xml').getroot()
@@ -72,7 +73,7 @@ jobs:
                 raise SystemExit('Required UI element not found')
             edit=find(lambda n:n.attrib.get('class','').endswith('EditText'))
             def center(bounds):
-                x1,y1,x2,y2=map(int,re.findall(r'\\d+',bounds))
+                x1,y1,x2,y2=map(int,bounds.strip('[]').replace('][',',').split(','))
                 return (x1+x2)//2,(y1+y2)//2
             x,y=center(edit.attrib['bounds'])
             subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=True)
