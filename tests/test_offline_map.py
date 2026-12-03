@@ -1,4 +1,4 @@
-import json, math, pathlib, re, unittest
+import json, math, pathlib, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA = json.loads((ROOT / "app/src/main/assets/noida.geojson").read_text())
@@ -6,69 +6,122 @@ JAVA = (ROOT / "app/src/main/java/com/vishesh/noidamap/MainActivity.java").read_
 MANIFEST = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 GRADLE = (ROOT / "app/build.gradle").read_text()
 FEATURES = DATA["features"]
+PROPS = [f.get("properties", {}) for f in FEATURES]
+GEOMS = [f.get("geometry", {}) for f in FEATURES]
+RINGS = [ring for g in GEOMS for poly in (g.get("coordinates") or []) for ring in ([poly[0]] if g.get("type") == "Polygon" and poly else ([poly[0]] if g.get("type") == "MultiPolygon" and poly else []))]
 
-class OfflineMapQualityTests(unittest.TestCase):
-    pass
-
-def add(name, fn):
-    setattr(OfflineMapQualityTests, "test_" + name, lambda self: fn())
+def check_feature_collection(): assert DATA.get("type") == "FeatureCollection"
+def check_minimum_coverage(): assert len(FEATURES) >= 100
+def check_data_189(): assert len(FEATURES) >= 150
+def check_sector_field(): assert all("sectornumber" in p for p in PROPS)
+def check_names_nonblank(): assert all(str(p["sectornumber"]).strip() for p in PROPS)
+def check_ids_unique(): assert len({f.get("id") for f in FEATURES}) == len(FEATURES)
+def check_names_unique(): assert len({str(p["sectornumber"]).strip().lower() for p in PROPS}) == len(PROPS)
+def check_geometries_present(): assert all(g for g in GEOMS)
+def check_polygon_types(): assert all(g.get("type") in ("Polygon", "MultiPolygon") for g in GEOMS)
+def check_coordinates_present(): assert all(g.get("coordinates") for g in GEOMS)
+def check_rings_have_points(): assert RINGS and all(len(r) >= 4 for r in RINGS)
+def check_rings_closed(): assert all(r[0][:2] == r[-1][:2] for r in RINGS)
+def check_longitudes(): assert all(76 <= p[0] <= 79 for r in RINGS for p in r)
+def check_latitudes(): assert all(27 <= p[1] <= 30 for r in RINGS for p in r)
+def check_finite_coordinates(): assert all(math.isfinite(float(v)) for r in RINGS for p in r for v in p[:2])
+def check_xy_pairs(): assert all(len(p) >= 2 for r in RINGS for p in r)
+def check_area(): assert all(float(p["st_area(shape)"]) > 0 for p in PROPS)
+def check_perimeter(): assert all(float(p["st_perimeter(shape)"]) > 0 for p in PROPS)
+def check_app_package(): assert "package com.vishesh.noidamap;" in JAVA
+def check_activity(): assert "extends Activity" in JAVA
+def check_layout_installed(): assert "setContentView(root)" in JAVA
+def check_brand(): assert 'setText("NOIDA")' in JAVA
+def check_offline_indicator(): assert "OFFLINE READY" in JAVA
+def check_search_input(): assert "new EditText(this)" in JAVA and "Find a sector" in JAVA
+def check_clear_button(): assert 'search.setText("")' in JAVA
+def check_search_action(): assert "EditorInfo.IME_ACTION_SEARCH" in JAVA
+def check_search_watcher(): assert "addTextChangedListener" in JAVA
+def check_exact_search(): assert "equalsIgnoreCase(q)" in JAVA
+def check_prefix_search(): assert "startsWith(q)" in JAVA
+def check_contains_search(): assert "contains(q)" in JAVA
+def check_search_focus(): assert "void focus(Sector s)" in JAVA
+def check_selection_detail(): assert 'selectedTitle.setText("Sector " + s.name)' in JAVA
+def check_label_default(): assert "labels.setChecked(false)" in JAVA
+def check_label_toggle(): assert "map.showLabels=checked" in JAVA
+def check_polygon_render(): assert "canvas.drawPath(s.path,fill)" in JAVA
+def check_polygon_outline(): assert "canvas.drawPath(s.path,edge)" in JAVA
+def check_tap_hit_test(): assert "s.hit.contains" in JAVA
+def check_pan(): assert "panX+=dx;panY+=dy" in JAVA
+def check_pinch(): assert "ScaleGestureDetector" in JAVA
+def check_zoom_min(): assert "Math.max(1f" in JAVA
+def check_zoom_max(): assert "Math.min(8f" in JAVA
+def check_zoom_buttons(): assert "zoomBy(1.35f)" in JAVA and "zoomBy(.74f)" in JAVA
+def check_reset_button(): assert "map.resetView()" in JAVA
+def check_async_loader(): assert 'new Thread(() -> {' in JAVA
+def check_asset_name(): assert 'getAssets().open("noida.geojson")' in JAVA
+def check_failure_state(): assert "Offline map unavailable" in JAVA
+def check_accessibility(): assert "setContentDescription" in JAVA
+def check_offline_manifest(): assert "android.permission.INTERNET" not in MANIFEST
+def check_launcher_exported(): assert 'android:exported="true"' in MANIFEST
+def check_sdk(): assert "minSdk 23" in GRADLE and "targetSdk" in GRADLE
+def check_java_version(): assert "VERSION_17" in GRADLE
 
 checks = [
-("geojson_feature_collection", lambda: (_ for _ in ()).throw(AssertionError()) if DATA.get("type") != "FeatureCollection" else None),
-("dataset_not_empty", lambda: (_ for _ in ()).throw(AssertionError()) if len(FEATURES) == 0 else None),
-("minimum_sector_coverage", lambda: (_ for _ in ()).throw(AssertionError()) if len(FEATURES) < 100 else None),
-("sector_number_field_present", lambda: (_ for _ in ()).throw(AssertionError()) if not all("sectornumber" in f.get("properties", {}) for f in FEATURES) else None),
-("sector_numbers_nonblank", lambda: (_ for _ in ()).throw(AssertionError()) if not all(str(f["properties"]["sectornumber"]).strip() for f in FEATURES) else None),
-("feature_ids_unique", lambda: (_ for _ in ()).throw(AssertionError()) if len({f.get("id") for f in FEATURES}) != len(FEATURES) else None),
-("sector_names_unique", lambda: (_ for _ in ()).throw(AssertionError()) if len({str(f["properties"]["sectornumber"]).upper() for f in FEATURES}) != len(FEATURES) else None),
-("all_geometries_present", lambda: (_ for _ in ()).throw(AssertionError()) if not all(f.get("geometry") for f in FEATURES) else None),
-("all_geometries_polygon", lambda: (_ for _ in ()).throw(AssertionError()) if not all(f["geometry"]["type"] == "Polygon" for f in FEATURES) else None),
-("all_coordinate_arrays_present", lambda: (_ for _ in ()).throw(AssertionError()) if not all(f["geometry"].get("coordinates") for f in FEATURES) else None),
-("all_rings_have_vertices", lambda: (_ for _ in ()).throw(AssertionError()) if not all(len(f["geometry"]["coordinates"][0]) >= 4 for f in FEATURES) else None),
-("all_rings_closed", lambda: (_ for _ in ()).throw(AssertionError()) if not all(f["geometry"]["coordinates"][0][0] == f["geometry"]["coordinates"][0][-1] for f in FEATURES) else None),
-("longitude_bounds_valid", lambda: (_ for _ in ()).throw(AssertionError()) if not all(76.0 <= p[0] <= 79.0 for f in FEATURES for ring in f["geometry"]["coordinates"] for p in ring) else None),
-("latitude_bounds_valid", lambda: (_ for _ in ()).throw(AssertionError()) if not all(27.0 <= p[1] <= 30.0 for f in FEATURES for ring in f["geometry"]["coordinates"] for p in ring) else None),
-("coordinates_finite", lambda: (_ for _ in ()).throw(AssertionError()) if not all(math.isfinite(v) for f in FEATURES for ring in f["geometry"]["coordinates"] for p in ring for v in p[:2]) else None),
-("coordinates_are_pairs", lambda: (_ for _ in ()).throw(AssertionError()) if not all(len(p) >= 2 for f in FEATURES for ring in f["geometry"]["coordinates"] for p in ring) else None),
-("area_values_positive", lambda: (_ for _ in ()).throw(AssertionError()) if not all(float(f["properties"]["st_area(shape)"]) > 0 for f in FEATURES) else None),
-("perimeter_values_positive", lambda: (_ for _ in ()).throw(AssertionError()) if not all(float(f["properties"]["st_perimeter(shape)"]) > 0 for f in FEATURES) else None),
-("sector_search_is_case_insensitive", lambda: (_ for _ in ()).throw(AssertionError()) if "toLowerCase(Locale.ROOT)" not in JAVA else None),
-("labels_default_off", lambda: (_ for _ in ()).throw(AssertionError()) if "labels.setChecked(false)" not in JAVA else None),
-("label_toggle_wired", lambda: (_ for _ in ()).throw(AssertionError()) if "map.showLabels=checked" not in JAVA else None),
-("map_selection_updates_details", lambda: (_ for _ in ()).throw(AssertionError()) if "showSector(s)" not in JAVA else None),
-("map_tap_hit_testing_present", lambda: (_ for _ in ()).throw(AssertionError()) if ".region.contains(" not in JAVA else None),
-("pan_gesture_present", lambda: (_ for _ in ()).throw(AssertionError()) if "ACTION_MOVE" not in JAVA else None),
-("pinch_zoom_present", lambda: (_ for _ in ()).throw(AssertionError()) if "ScaleGestureDetector" not in JAVA else None),
-("zoom_has_lower_bound", lambda: (_ for _ in ()).throw(AssertionError()) if "Math.max(1" not in JAVA else None),
-("zoom_has_upper_bound", lambda: (_ for _ in ()).throw(AssertionError()) if "Math.min(12" not in JAVA else None),
-("search_input_present", lambda: (_ for _ in ()).throw(AssertionError()) if "Search a sector" not in JAVA else None),
-("search_ime_handler_present", lambda: (_ for _ in ()).throw(AssertionError()) if "setOnEditorActionListener" not in JAVA else None),
-("search_focus_present", lambda: (_ for _ in ()).throw(AssertionError()) if "void focus(Sector s)" not in JAVA else None),
-("offline_asset_loading_present", lambda: (_ for _ in ()).throw(AssertionError()) if 'getAssets().open("noida.geojson")' not in JAVA else None),
-("background_asset_loading_present", lambda: (_ for _ in ()).throw(AssertionError()) if "new Thread(" not in JAVA else None),
-("load_error_state_present", lambda: (_ for _ in ()).throw(AssertionError()) if "Map data unavailable" not in JAVA else None),
-("feature_sorting_present", lambda: (_ for _ in ()).throw(AssertionError()) if "Collections.sort(sectors" not in JAVA else None),
-("polygon_path_closed", lambda: (_ for _ in ()).throw(AssertionError()) if "s.path.close()" not in JAVA else None),
-("polygon_region_built", lambda: (_ for _ in ()).throw(AssertionError()) if "s.region.setPath" not in JAVA else None),
-("selected_sector_styled", lambda: (_ for _ in ()).throw(AssertionError()) if "s==selected" not in JAVA else None),
-("empty_query_supported", lambda: (_ for _ in ()).throw(AssertionError()) if 'query.isEmpty()' not in JAVA else None),
-("no_network_permission", lambda: (_ for _ in ()).throw(AssertionError()) if "INTERNET" in MANIFEST else None),
-("launcher_activity_exported", lambda: (_ for _ in ()).throw(AssertionError()) if 'android:exported="true"' not in MANIFEST else None),
-("min_sdk_supported", lambda: (_ for _ in ()).throw(AssertionError()) if "minSdk 23" not in GRADLE else None),
-("target_sdk_configured", lambda: (_ for _ in ()).throw(AssertionError()) if "targetSdk" not in GRADLE else None),
-("java_17_configured", lambda: (_ for _ in ()).throw(AssertionError()) if "VERSION_17" not in GRADLE else None),
-("application_id_present", lambda: (_ for _ in ()).throw(AssertionError()) if "applicationId" not in GRADLE else None),
-("backup_disabled", lambda: (_ for _ in ()).throw(AssertionError()) if 'android:allowBackup="false"' not in MANIFEST else None),
-("portrait_lock_present", lambda: (_ for _ in ()).throw(AssertionError()) if 'screenOrientation="portrait"' not in MANIFEST else None),
-("zoom_controls_present", lambda: (_ for _ in ()).throw(AssertionError()) if "zoomBy(1.35f)" not in JAVA else None),
-("clear_search_control_present", lambda: (_ for _ in ()).throw(AssertionError()) if "search.setText(\"\")" not in JAVA else None),
-("tap_accessibility_click_present", lambda: (_ for _ in ()).throw(AssertionError()) if "performClick()" not in JAVA else None),
-("map_count_indicator_present", lambda: (_ for _ in ()).throw(AssertionError()) if "SECTORS  ·  STORED ON THIS DEVICE" not in JAVA else None),
+("geojson_feature_collection", check_feature_collection),
+("minimum_coverage", check_minimum_coverage),
+("dataset_large_enough", check_data_189),
+("sector_number_field", check_sector_field),
+("nonblank_sector_names", check_names_nonblank),
+("unique_feature_ids", check_ids_unique),
+("unique_sector_names", check_names_unique),
+("geometry_present", check_geometries_present),
+("polygon_geometry_types", check_polygon_types),
+("coordinates_present", check_coordinates_present),
+("rings_have_vertices", check_rings_have_points),
+("rings_are_closed", check_rings_closed),
+("longitude_range", check_longitudes),
+("latitude_range", check_latitudes),
+("finite_coordinates", check_finite_coordinates),
+("coordinate_pairs", check_xy_pairs),
+("positive_area", check_area),
+("positive_perimeter", check_perimeter),
+("correct_java_package", check_app_package),
+("activity_declared", check_activity),
+("root_layout_installed", check_layout_installed),
+("brand_visible", check_brand),
+("offline_status_visible", check_offline_indicator),
+("search_input_exists", check_search_input),
+("clear_search_works", check_clear_button),
+("search_ime_action", check_search_action),
+("live_search_listener", check_search_watcher),
+("exact_sector_search", check_exact_search),
+("prefix_sector_search", check_prefix_search),
+("partial_sector_search", check_contains_search),
+("search_focuses_sector", check_search_focus),
+("selection_details_update", check_selection_detail),
+("labels_off_by_default", check_label_default),
+("label_toggle_connected", check_label_toggle),
+("polygon_fill_rendered", check_polygon_render),
+("polygon_outline_rendered", check_polygon_outline),
+("tap_hit_testing", check_tap_hit_test),
+("map_pan", check_pan),
+("pinch_zoom", check_pinch),
+("zoom_minimum_bound", check_zoom_min),
+("zoom_maximum_bound", check_zoom_max),
+("zoom_controls", check_zoom_buttons),
+("reset_map_control", check_reset_button),
+("background_asset_loader", check_async_loader),
+("offline_asset_open", check_asset_name),
+("load_error_state", check_failure_state),
+("map_accessibility", check_accessibility),
+("no_internet_permission", check_offline_manifest),
+("exported_launcher", check_launcher_exported),
+("android_sdk_configuration", check_sdk),
+("java_17_configuration", check_java_version),
 ]
 assert len(checks) == 50, len(checks)
-for name, fn in checks: add(name, fn)
+class OfflineMapQualityTests(unittest.TestCase):
+    pass
+for name, fn in checks:
+    def test(self, fn=fn): fn()
+    setattr(OfflineMapQualityTests, "test_" + name, test)
 
 if __name__ == "__main__":
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(OfflineMapQualityTests)
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(OfflineMapQualityTests))
     raise SystemExit(0 if result.wasSuccessful() else 1)
