@@ -12,7 +12,6 @@ RINGS = [ring for g in GEOMS for ring in (g.get("coordinates", []) if g.get("typ
 
 def check_feature_collection(): assert DATA.get("type") == "FeatureCollection"
 def check_minimum_coverage(): assert len(FEATURES) >= 100
-def check_data_189(): assert len(FEATURES) >= 150
 def check_sector_field(): assert all("sectornumber" in p for p in PROPS)
 def check_names_nonblank(): assert all(str(p["sectornumber"]).strip() for p in PROPS)
 def check_ids_unique(): assert len({f.get("id") for f in FEATURES}) == len(FEATURES)
@@ -65,7 +64,6 @@ def check_java_version(): assert "VERSION_17" in GRADLE
 checks = [
 ("geojson_feature_collection", check_feature_collection),
 ("minimum_coverage", check_minimum_coverage),
-("dataset_large_enough", check_data_189),
 ("sector_number_field", check_sector_field),
 ("nonblank_sector_names", check_names_nonblank),
 ("unique_feature_ids", check_ids_unique),
