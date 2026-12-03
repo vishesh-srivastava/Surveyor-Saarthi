@@ -1,0 +1,50 @@
+name: Noida Offline Map Quality Build
+on:
+  push:
+    branches: [noida-offline-map]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and validate offline sector geometry
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 4 --retry-delay 3 --get \
+            'https://livingatlas.esri.in/server/rest/services/Sectors/Noida/MapServer/0/query' \
+            --data-urlencode 'where=1=1' \
+            --data-urlencode 'outFields=*' \
+            --data-urlencode 'returnGeometry=true' \
+            --data-urlencode 'outSR=4326' \
+            --data-urlencode 'f=geojson' \
+            --output app/src/main/assets/noida.geojson
+          python3 - <<'PY'
+          import json
+          d=json.load(open('app/src/main/assets/noida.geojson'))
+          assert d.get('type') == 'FeatureCollection'
+          assert len(d.get('features', [])) >= 100
+          assert all(f.get('properties',{}).get('sectornumber') for f in d['features'])
+          print('Validated', len(d['features']), 'Noida sector polygons')
+          PY
+      - name: Run 50 quality tests
+        run: python3 tests/test_offline_map.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build release-ready debug APK
+        run: gradle --no-daemon clean assembleDebug
+      - name: Verify APK package
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          file app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Noida-Offline-Map-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
