@@ -2,256 +2,315 @@ package com.vishesh.noidamap;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.graphics.*;
-import android.graphics.Region;
-import android.view.*;
-import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.*;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import android.text.*;
 import org.json.*;
 import java.io.*;
 import java.util.*;
 
-public class MainActivity extends Activity {
-    private MapView map;
-    private TextView selectedTitle, selectedSub;
+public final class MainActivity extends Activity {
+    private MapCanvas map;
     private EditText search;
+    private TextView selectedTitle, selectedMeta, count;
+    private CheckBox labels;
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private int color(String s) { return Color.parseColor(s); }
 
-    @Override public void onCreate(Bundle b) {
-        super.onCreate(b);
-        getWindow().setStatusBarColor(Color.rgb(247,248,245));
-        getWindow().setNavigationBarColor(Color.rgb(247,248,245));
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(color("#F5F7F3"));
+        getWindow().setNavigationBarColor(color("#F5F7F3"));
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(247,248,245));
+        root.setBackgroundColor(color("#F5F7F3"));
         root.setPadding(dp(18), dp(12), dp(18), dp(8));
 
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        TextView mark = new TextView(this);
-        mark.setText("N");
-        mark.setTextColor(Color.WHITE);
-        mark.setTextSize(18);
-        mark.setTypeface(null, 1);
-        mark.setGravity(Gravity.CENTER);
-        mark.setBackground(round(Color.rgb(26,83,68), 14));
-        top.addView(mark, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.setPadding(dp(12),0,0,0);
-        TextView title = new TextView(this);
-        title.setText("NOIDA");
-        title.setTextColor(Color.rgb(26,43,38));
-        title.setTextSize(21);
-        title.setLetterSpacing(.13f);
-        title.setTypeface(null,1);
-        TextView sub = new TextView(this);
-        sub.setText("SECTOR ATLAS  ·  OFFLINE");
-        sub.setTextColor(Color.rgb(112,127,119));
-        sub.setTextSize(10);
-        sub.setLetterSpacing(.12f);
-        titles.addView(title); titles.addView(sub);
-        top.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView badge = new TextView(this);
-        badge.setText("NO INTERNET");
-        badge.setTextSize(9);
-        badge.setTextColor(Color.rgb(39,105,81));
-        badge.setPadding(dp(10),dp(7),dp(10),dp(7));
-        badge.setBackground(round(Color.rgb(226,239,230), 20));
-        top.addView(badge);
-        root.addView(top);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView monogram = new TextView(this);
+        monogram.setText("N"); monogram.setTextColor(Color.WHITE); monogram.setTextSize(20);
+        monogram.setTypeface(null, 1); monogram.setGravity(Gravity.CENTER);
+        monogram.setBackground(shape("#174F3D", 15));
+        header.addView(monogram, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        LinearLayout heading = new LinearLayout(this); heading.setOrientation(LinearLayout.VERTICAL);
+        heading.setPadding(dp(12), 0, 0, 0);
+        TextView name = new TextView(this); name.setText("NOIDA"); name.setTextSize(22);
+        name.setTextColor(color("#18372B")); name.setTypeface(null, 1); name.setLetterSpacing(.12f);
+        TextView tagline = new TextView(this); tagline.setText("SECTOR ATLAS  /  OFFLINE"); tagline.setTextSize(9);
+        tagline.setTextColor(color("#75877C")); tagline.setLetterSpacing(.14f);
+        heading.addView(name); heading.addView(tagline);
+        header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView offline = new TextView(this); offline.setText("●  OFFLINE READY"); offline.setTextSize(9);
+        offline.setTextColor(color("#23694C")); offline.setPadding(dp(10), dp(8), dp(10), dp(8));
+        offline.setBackground(shape("#E4F0E7", 22)); header.addView(offline);
+        root.addView(header);
 
-        search = new EditText(this);
-        search.setSingleLine(true);
-        search.setTextSize(14);
-        search.setHint("Search a sector  ·  e.g. 62, 18A, 150");
-        search.setHintTextColor(Color.rgb(145,155,149));
-        search.setTextColor(Color.rgb(35,52,45));
-        search.setPadding(dp(16),0,dp(14),0);
-        search.setCompoundDrawablePadding(dp(10));
-        search.setBackground(round(Color.WHITE, 15));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(52));
-        sp.topMargin=dp(18); sp.bottomMargin=dp(12);
-        root.addView(search,sp);
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.setBackground(shape("#FFFFFF", 15));
+        searchRow.setPadding(dp(14), 0, dp(10), 0);
+        TextView glass = new TextView(this); glass.setText("⌕"); glass.setTextSize(25);
+        glass.setTextColor(color("#668074")); searchRow.addView(glass);
+        search = new EditText(this); search.setSingleLine(true); search.setTextSize(14);
+        search.setTextColor(color("#203C30")); search.setHintTextColor(color("#9AA79F"));
+        search.setHint("Find a sector  ·  62, 18A, 150");
+        search.setBackgroundColor(Color.TRANSPARENT); search.setPadding(dp(10), 0, dp(4), 0);
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, dp(54), 1));
+        TextView clear = new TextView(this); clear.setText("×"); clear.setTextSize(22);
+        clear.setTextColor(color("#829188")); clear.setGravity(Gravity.CENTER);
+        searchRow.addView(clear, new LinearLayout.LayoutParams(dp(30), dp(44)));
+        clear.setOnClickListener(v -> { search.setText(""); search.clearFocus(); });
+        LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(-1, dp(54));
+        srp.topMargin = dp(18); srp.bottomMargin = dp(10); root.addView(searchRow, srp);
 
-        LinearLayout mapHeader = new LinearLayout(this);
-        mapHeader.setGravity(Gravity.CENTER_VERTICAL);
-        TextView mapLabel = new TextView(this);
-        mapLabel.setText("SECTOR BOUNDARIES");
-        mapLabel.setTextColor(Color.rgb(87,105,96));
-        mapLabel.setTextSize(10);
-        mapLabel.setLetterSpacing(.13f);
-        mapLabel.setTypeface(null,1);
-        mapHeader.addView(mapLabel,new LinearLayout.LayoutParams(0,dp(30),1));
-        CheckBox labels = new CheckBox(this);
-        labels.setText("Labels");
-        labels.setTextSize(12);
-        labels.setTextColor(Color.rgb(75,91,82));
-        labels.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(40,105,82)));
-        labels.setChecked(false);
-        map.showLabels = false;
-        mapHeader.addView(labels);
-        root.addView(mapHeader);
+        LinearLayout mapHeader = new LinearLayout(this); mapHeader.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mapLabel = new TextView(this); mapLabel.setText("EXPLORE SECTORS");
+        mapLabel.setTextColor(color("#526C5D")); mapLabel.setTextSize(10);
+        mapLabel.setTypeface(null, 1); mapLabel.setLetterSpacing(.13f);
+        mapHeader.addView(mapLabel, new LinearLayout.LayoutParams(0, dp(32), 1));
+        labels = new CheckBox(this); labels.setText("Sector labels"); labels.setTextSize(11);
+        labels.setTextColor(color("#526C5D")); labels.setButtonTintList(android.content.res.ColorStateList.valueOf(color("#286B4D")));
+        labels.setChecked(false); mapHeader.addView(labels); root.addView(mapHeader);
 
-        map = new MapView(this);
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1,0,1);
-        mp.topMargin=dp(4); mp.bottomMargin=dp(12);
-        map.setBackground(round(Color.rgb(250,251,248), 20));
-        map.setClipToOutline(true);
-        map.setContentDescription("Interactive map of Noida sector boundaries. Pan, pinch to zoom, and tap a sector to select it.");
-        root.addView(map,mp);
-        labels.setOnCheckedChangeListener((v, checked)->{map.showLabels=checked;map.invalidate();});
+        FrameLayout mapFrame = new FrameLayout(this);
+        mapFrame.setBackground(shape("#FCFDF9", 20));
+        if (android.os.Build.VERSION.SDK_INT >= 21) mapFrame.setClipToOutline(true);
+        map = new MapCanvas(this);
+        mapFrame.addView(map, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout controls = new LinearLayout(this); controls.setOrientation(LinearLayout.VERTICAL);
+        controls.setBackground(shape("#FFFFFF", 14)); controls.setElevation(dp(3));
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(42), -2, Gravity.RIGHT | Gravity.TOP);
+        cp.setMargins(0, dp(12), dp(12), 0);
+        String[] symbols = {"+", "−", "⌖"};
+        for (int i=0;i<symbols.length;i++) {
+            final int action=i; TextView b = new TextView(this); b.setText(symbols[i]); b.setTextSize(i==2?19:22);
+            b.setTextColor(color("#285D45")); b.setGravity(Gravity.CENTER);
+            controls.addView(b, new LinearLayout.LayoutParams(dp(42), dp(42)));
+            if (i<2) { View line = new View(this); line.setBackgroundColor(color("#EEF1EC")); controls.addView(line,new LinearLayout.LayoutParams(-1,dp(1))); }
+            b.setOnClickListener(v -> { if(action==0) map.zoomBy(1.35f); else if(action==1) map.zoomBy(.74f); else map.resetView(); });
+            b.setContentDescription(action==0?"Zoom in":action==1?"Zoom out":"Reset map view");
+        }
+        mapFrame.addView(controls, cp);
+        LinearLayout.LayoutParams mfp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        mfp.topMargin=dp(4); mfp.bottomMargin=dp(12); root.addView(mapFrame,mfp);
 
-        LinearLayout info = new LinearLayout(this);
-        info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(dp(16),dp(13),dp(16),dp(13));
-        info.setBackground(round(Color.WHITE,16));
-        selectedTitle = new TextView(this);
-        selectedTitle.setText("Explore Noida");
-        selectedTitle.setTextColor(Color.rgb(29,53,43));
-        selectedTitle.setTextSize(16);
-        selectedTitle.setTypeface(null,1);
-        selectedSub = new TextView(this);
-        selectedSub.setText("Tap any sector on the map to see its details");
-        selectedSub.setTextColor(Color.rgb(119,132,124));
-        selectedSub.setTextSize(12);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1,-2);
-        ip.bottomMargin=dp(8);
-        info.addView(selectedTitle); info.addView(selectedSub);
-        root.addView(info,ip);
+        LinearLayout detail = new LinearLayout(this); detail.setOrientation(LinearLayout.VERTICAL);
+        detail.setPadding(dp(16), dp(13), dp(16), dp(13)); detail.setBackground(shape("#FFFFFF", 16));
+        LinearLayout detailTop = new LinearLayout(this); detailTop.setGravity(Gravity.CENTER_VERTICAL);
+        selectedTitle = new TextView(this); selectedTitle.setText("Choose a sector");
+        selectedTitle.setTextSize(16); selectedTitle.setTypeface(null,1); selectedTitle.setTextColor(color("#1B3B2D"));
+        detailTop.addView(selectedTitle,new LinearLayout.LayoutParams(0,-2,1));
+        TextView hint = new TextView(this); hint.setText("MAP DETAIL"); hint.setTextSize(9);
+        hint.setTextColor(color("#819187")); hint.setLetterSpacing(.1f); detailTop.addView(hint);
+        selectedMeta = new TextView(this); selectedMeta.setText("Tap a boundary or search by sector number");
+        selectedMeta.setTextSize(12); selectedMeta.setTextColor(color("#7B8A81"));
+        detail.addView(detailTop); detail.addView(selectedMeta);
+        root.addView(detail);
 
-        TextView foot = new TextView(this);
-        foot.setText("MAP DATA  ·  ESRI LIVING ATLAS     •     STORED ON DEVICE");
-        foot.setTextColor(Color.rgb(148,158,151));
-        foot.setTextSize(9);
-        foot.setGravity(Gravity.CENTER);
-        foot.setPadding(0,dp(7),0,0);
-        root.addView(foot);
-
+        count = new TextView(this); count.setText("LOADING OFFLINE MAP DATA…");
+        count.setTextSize(9); count.setTextColor(color("#96A199")); count.setGravity(Gravity.CENTER);
+        count.setPadding(0,dp(8),0,0); root.addView(count);
         setContentView(root);
-        root.setOnApplyWindowInsetsListener((v, insets) -> { v.setPadding(dp(18), dp(12)+insets.getSystemWindowInsetTop(), dp(18), dp(8)+insets.getSystemWindowInsetBottom()); return insets; });
-        map.load();
-        search.addTextChangedListener(new TextWatcher(){
-            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
-            public void onTextChanged(CharSequence s,int st,int before,int count){map.query=s.toString().trim().toLowerCase(Locale.ROOT);map.invalidate();}
-            public void afterTextChanged(Editable e){}
+        labels.setOnCheckedChangeListener((button, checked) -> { map.showLabels=checked; map.invalidate(); });
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
+            public void onTextChanged(CharSequence s,int st,int before,int n) { map.query=s.toString().trim().toLowerCase(Locale.ROOT); map.invalidate(); }
+            public void afterTextChanged(Editable e) {}
         });
-        search.setOnEditorActionListener((v,a,event)->{
+        search.setOnEditorActionListener((v, action, event) -> {
             String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
-            for(Sector s:map.sectors) if(s.name.toLowerCase(Locale.ROOT).equals(q)){map.focus(s);break;}
-            if(map.selected==null && !q.isEmpty()) for(Sector s:map.sectors) if(s.name.toLowerCase(Locale.ROOT).startsWith(q)){map.focus(s);break;}
-            ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
+            if (!q.isEmpty()) {
+                Sector match=map.find(q);
+                if(match!=null) { map.focus(match); hideKeyboard(); }
+                else { selectedTitle.setText("No matching sector"); selectedMeta.setText("Try a sector number such as 62 or 150"); }
+            }
             return true;
         });
-    }
-    void showSector(Sector s) {
-        selectedTitle.setText("Sector " + s.name);
-        selectedSub.setText("Noida, Uttar Pradesh  ·  Polygon boundary");
-    }
-    int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
-    android.graphics.drawable.GradientDrawable round(int c,int r){
-        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
-        d.setColor(c); d.setCornerRadius(dp(r)); return d;
+        map.load();
     }
 
-    class Sector {
-        String name; ArrayList<float[]> pts=new ArrayList<>(); Path path=new Path(); Region region=new Region(); float cx,cy;
+    private void hideKeyboard() {
+        ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
+        search.clearFocus();
+    }
+    private GradientDrawable shape(String hex,int radius) {
+        GradientDrawable d=new GradientDrawable(); d.setColor(color(hex)); d.setCornerRadius(dp(radius)); return d;
+    }
+    private void showSector(Sector s) {
+        selectedTitle.setText("Sector " + s.name);
+        selectedMeta.setText("Noida, Uttar Pradesh  ·  Official mapped boundary");
+    }
+
+    private final class Sector {
+        final String name; final ArrayList<float[]> coordinates=new ArrayList<>();
+        final Path path=new Path(); final Region hit=new Region(); float cx,cy;
         Sector(String n){name=n;}
     }
 
-    class MapView extends View {
-        ArrayList<Sector> sectors=new ArrayList<>();
-        Paint fill=new Paint(3), stroke=new Paint(3), text=new Paint(3), dot=new Paint(3);
-        Sector selected; String query=""; boolean showLabels=true;
-        float minX=Double.POSITIVE_INFINITY>0?Float.MAX_VALUE:0, minY=Float.MAX_VALUE, maxX=-Float.MAX_VALUE,maxY=-Float.MAX_VALUE;
-        float scale=1, tx=0,ty=0, baseScale=1, baseX=0,baseY=0, downX,downY,lastX,lastY;
-        ScaleGestureDetector pinch;
-        MapView(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-            fill.setColor(Color.rgb(235,241,235)); fill.setStyle(Paint.Style.FILL);
-            stroke.setColor(Color.rgb(166,184,172)); stroke.setStrokeWidth(dp(1)); stroke.setStyle(Paint.Style.STROKE);
-            text.setColor(Color.rgb(79,103,88)); text.setTextAlign(Paint.Align.CENTER); text.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-            dot.setColor(Color.rgb(31,100,75)); dot.setStyle(Paint.Style.FILL);
-            pinch=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
-                public boolean onScale(ScaleGestureDetector d){float old=scale;scale=Math.max(1,Math.min(12,scale*d.getScaleFactor()));float f=scale/old;tx=d.getFocusX()-(d.getFocusX()-tx)*f;ty=d.getFocusY()-(d.getFocusY()-ty)*f;invalidate();return true;}
+    private final class MapCanvas extends View {
+        final ArrayList<Sector> sectors=new ArrayList<>();
+        final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG), edge=new Paint(Paint.ANTI_ALIAS_FLAG),
+                label=new Paint(Paint.ANTI_ALIAS_FLAG), hintPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final ScaleGestureDetector scaleDetector;
+        float minLon=Float.MAX_VALUE,maxLon=-Float.MAX_VALUE,minLat=Float.MAX_VALUE,maxLat=-Float.MAX_VALUE;
+        float zoom=1, panX=0, panY=0, downX,downY,lastX,lastY;
+        boolean showLabels=false, loading=true, moved=false;
+        String query="";
+        Sector selected;
+        MapCanvas(Context c) {
+            super(c); setBackgroundColor(color("#FCFDF9"));
+            fill.setStyle(Paint.Style.FILL); edge.setStyle(Paint.Style.STROKE);
+            label.setTextAlign(Paint.Align.CENTER); label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            hintPaint.setTextAlign(Paint.Align.CENTER); hintPaint.setColor(color("#809086"));
+            scaleDetector=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                @Override public boolean onScale(ScaleGestureDetector d){
+                    float old=zoom, next=Math.max(1f,Math.min(8f,zoom*d.getScaleFactor()));
+                    float factor=next/old; panX=d.getFocusX()-(d.getFocusX()-panX)*factor;
+                    panY=d.getFocusY()-(d.getFocusY()-panY)*factor; zoom=next; invalidate(); return true;
+                }
             });
+            setFocusable(true); setContentDescription("Noida sector map. Pan to move, pinch to zoom, tap a sector to select.");
         }
-        void load(){
-            new Thread(()->{
-                try{
-                    InputStream in=getAssets().open("noida.geojson"); ByteArrayOutputStream out=new ByteArrayOutputStream();
-                    byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
-                    JSONObject root=new JSONObject(out.toString("UTF-8"));JSONArray fs=root.getJSONArray("features");
-                    for(int i=0;i<fs.length();i++){
-                        JSONObject f=fs.getJSONObject(i), p=f.optJSONObject("properties"); if(p==null)continue;
-                        String name=p.optString("sectornumber",p.optString("Sector_No",p.optString("name","")));
-                        if(name.isEmpty()||name.equals("null"))continue;
-                        JSONObject g=f.optJSONObject("geometry"); if(g==null)continue;
-                        JSONArray coords=g.optJSONArray("coordinates"); if(coords==null||coords.length()==0)continue;
-                        Sector s=new Sector(name);
-                        JSONArray ring=coords.optJSONArray(0); if(ring!=null && ring.length()>0 && ring.optJSONArray(0)!=null && ring.optJSONArray(0).optJSONArray(0)!=null) ring=ring.optJSONArray(0); if(ring==null)continue;
-                        double sx=0,sy=0;int count=0;
-                        for(int j=0;j<ring.length();j++){JSONArray xy=ring.getJSONArray(j);float x=(float)xy.getDouble(0),y=(float)xy.getDouble(1);s.pts.add(new float[]{x,y});sx+=x;sy+=y;count++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
-                        if(count>0){s.cx=(float)(sx/count);s.cy=(float)(sy/count);sectors.add(s);}
+        void load() {
+            new Thread(() -> {
+                try {
+                    StringBuilder json=new StringBuilder();
+                    try(InputStream in=getAssets().open("noida.geojson"); BufferedReader r=new BufferedReader(new InputStreamReader(in,"UTF-8"))) {
+                        String line; while((line=r.readLine())!=null) json.append(line);
                     }
-                    Collections.sort(sectors,(a,b)->a.name.compareToIgnoreCase(b.name));
-                    post(()->{fit();invalidate();});
-                }catch(Exception e){post(()->{selectedTitle.setText("Map data unavailable");selectedSub.setText("The offline sector file could not be read.");});}
-            }).start();
+                    JSONObject root=new JSONObject(json.toString());
+                    JSONArray features=root.getJSONArray("features");
+                    for(int i=0;i<features.length();i++) {
+                        JSONObject feature=features.getJSONObject(i), props=feature.optJSONObject("properties");
+                        if(props==null) continue;
+                        String n=first(props,"sectornumber","Sector_No","sector_no","name","Name");
+                        if(n.isEmpty()) continue;
+                        JSONObject geom=feature.optJSONObject("geometry"); if(geom==null) continue;
+                        Sector sector=new Sector(n);
+                        JSONArray polygons=geom.optJSONArray("coordinates"); if(polygons==null) continue;
+                        String type=geom.optString("type","");
+                        if("Polygon".equalsIgnoreCase(type)) addRing(sector,polygons.optJSONArray(0));
+                        else if("MultiPolygon".equalsIgnoreCase(type)) {
+                            for(int p=0;p<polygons.length();p++) { JSONArray poly=polygons.optJSONArray(p); if(poly!=null) addRing(sector,poly.optJSONArray(0)); }
+                        }
+                        if(sector.coordinates.size()<3) continue;
+                        float sx=0,sy=0;
+                        for(float[] xy:sector.coordinates) { sx+=xy[0]; sy+=xy[1]; }
+                        sector.cx=sx/sector.coordinates.size(); sector.cy=sy/sector.coordinates.size();
+                        sectors.add(sector);
+                    }
+                    sectors.sort((a,b)->a.name.compareToIgnoreCase(b.name));
+                    post(() -> { loading=false; rebuildPaths(); count.setText(sectors.size()+" SECTORS  ·  STORED ON THIS DEVICE"); invalidate(); });
+                } catch(Exception ex) {
+                    post(() -> { loading=false; count.setText("MAP DATA COULD NOT BE LOADED"); selectedTitle.setText("Offline map unavailable"); selectedMeta.setText(ex.getClass().getSimpleName()+": "+String.valueOf(ex.getMessage())); invalidate(); });
+                }
+            },"NoidaMapDataLoader").start();
         }
-        void fit(){
-            if(sectors.isEmpty()||getWidth()==0||getHeight()==0)return;
-            float pad=dp(28), w=getWidth()-2*pad,h=getHeight()-2*pad;
-            float sx=w/(maxX-minX),sy=h/(maxY-minY);baseScale=Math.min(sx,sy);
-            scale=1;tx=pad+(w-(maxX-minX)*baseScale)/2-minX*baseScale;
-            ty=pad+(h-(maxY-minY)*baseScale)/2+maxY*baseScale;
-            baseX=tx;baseY=ty;
-            for(Sector s:sectors){s.path.reset();for(int i=0;i<s.pts.size();i++){float[] p=s.pts.get(i);float x=tx+p[0]*baseScale,y=ty-p[1]*baseScale;if(i==0)s.path.moveTo(x,y);else s.path.lineTo(x,y);}s.path.close(); RectF bounds=new RectF(); s.path.computeBounds(bounds,true); Region clip=new Region((int)Math.floor(bounds.left)-2,(int)Math.floor(bounds.top)-2,(int)Math.ceil(bounds.right)+2,(int)Math.ceil(bounds.bottom)+2); s.region.setPath(s.path,clip);}
+        String first(JSONObject o,String... keys) {
+            for(String k:keys) { Object v=o.opt(k); if(v!=null && v!=JSONObject.NULL) { String s=String.valueOf(v).trim(); if(!s.isEmpty() && !"null".equalsIgnoreCase(s)) return s; } }
+            return "";
         }
-        protected void onSizeChanged(int w,int h,int ow,int oh){if(!sectors.isEmpty())fit();}
-        protected void onDraw(Canvas c){
-            super.onDraw(c);c.drawColor(Color.rgb(250,251,248));
-            if(sectors.isEmpty()){text.setTextSize(dp(14));c.drawText("Preparing offline sector map…",getWidth()/2f,getHeight()/2f,text);return;}
-            c.save();c.translate(tx-baseX,ty-baseY);c.scale(scale,scale,0,0);
-            for(Sector s:sectors){
+        void addRing(Sector s,JSONArray ring) {
+            if(ring==null) return;
+            for(int i=0;i<ring.length();i++) {
+                JSONArray xy=ring.optJSONArray(i); if(xy==null || xy.length()<2) continue;
+                float lon=(float)xy.optDouble(0,Double.NaN),lat=(float)xy.optDouble(1,Double.NaN);
+                if(!Float.isFinite(lon)||!Float.isFinite(lat)) continue;
+                s.coordinates.add(new float[]{lon,lat});
+                minLon=Math.min(minLon,lon);maxLon=Math.max(maxLon,lon);
+                minLat=Math.min(minLat,lat);maxLat=Math.max(maxLat,lat);
+            }
+        }
+        void rebuildPaths() {
+            if(getWidth()<=0||getHeight()<=0||sectors.isEmpty()||maxLon<=minLon||maxLat<=minLat) return;
+            float pad=dp(24), w=Math.max(1,getWidth()-2*pad),h=Math.max(1,getHeight()-2*pad);
+            float aspect=(maxLon-minLon)/(maxLat-minLat);
+            float sx=w/(maxLon-minLon), sy=h/(maxLat-minLat);
+            float factor=Math.min(sx,sy);
+            float drawW=(maxLon-minLon)*factor,drawH=(maxLat-minLat)*factor;
+            float left=(getWidth()-drawW)/2f, top=(getHeight()-drawH)/2f;
+            for(Sector s:sectors) {
+                s.path.reset();
+                for(int i=0;i<s.coordinates.size();i++) {
+                    float[] p=s.coordinates.get(i);
+                    float x=left+(p[0]-minLon)*factor, y=top+(maxLat-p[1])*factor;
+                    if(i==0)s.path.moveTo(x,y);else s.path.lineTo(x,y);
+                }
+                s.path.close(); RectF bounds=new RectF();s.path.computeBounds(bounds,true);
+                Region clip=new Region((int)bounds.left-2,(int)bounds.top-2,(int)bounds.right+3,(int)bounds.bottom+3);
+                s.hit.setPath(s.path,clip);
+                s.cx=left+(s.cx-minLon)*factor; s.cy=top+(maxLat-s.cy)*factor;
+            }
+            panX=0;panY=0;zoom=1;
+        }
+        @Override protected void onSizeChanged(int w,int h,int ow,int oh){if(!sectors.isEmpty()) rebuildPaths();}
+        void zoomBy(float factor){float next=Math.max(1f,Math.min(8f,zoom*factor));float f=next/zoom;panX=getWidth()/2f-(getWidth()/2f-panX)*f;panY=getHeight()/2f-(getHeight()/2f-panY)*f;zoom=next;invalidate();}
+        void resetView(){zoom=1;panX=0;panY=0;invalidate();}
+        Sector find(String q) {
+            for(Sector s:sectors) if(s.name.equalsIgnoreCase(q)) return s;
+            for(Sector s:sectors) if(s.name.toLowerCase(Locale.ROOT).startsWith(q)) return s;
+            for(Sector s:sectors) if(s.name.toLowerCase(Locale.ROOT).contains(q)) return s;
+            return null;
+        }
+        void focus(Sector s) {
+            selected=s; showSector(s); zoom=2.6f;
+            panX=getWidth()/2f-s.cx*zoom; panY=getHeight()/2f-s.cy*zoom; invalidate();
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if(loading) { hintPaint.setTextSize(dp(14));canvas.drawText("Preparing your offline map…",getWidth()/2f,getHeight()/2f,hintPaint);return; }
+            if(sectors.isEmpty()) { hintPaint.setTextSize(dp(14));canvas.drawText("No sector boundaries available",getWidth()/2f,getHeight()/2f,hintPaint);return; }
+            canvas.save();canvas.translate(panX,panY);canvas.scale(zoom,zoom);
+            for(Sector s:sectors) {
                 boolean match=query.isEmpty()||s.name.toLowerCase(Locale.ROOT).contains(query);
-                fill.setColor(s==selected?Color.rgb(196,224,207):(match?Color.rgb(235,241,235):Color.rgb(244,246,242)));
-                c.drawPath(s.path,fill);
-                stroke.setColor(s==selected?Color.rgb(30,105,75):Color.rgb(164,183,170));
-                stroke.setStrokeWidth((s==selected?2.2f:0.85f)/scale*getResources().getDisplayMetrics().density);
-                c.drawPath(s.path,stroke);
-                if(showLabels && (scale>0.72f)){
-                    text.setColor(s==selected?Color.rgb(25,79,58):Color.rgb(89,111,96));
-                    text.setTextSize(Math.max(dp(7),Math.min(dp(11),dp(10)/scale)));
-                    c.drawText(s.name,tx+s.cx*baseScale,ty-s.cy*baseScale,text);
+                fill.setColor(s==selected?color("#C8E4D0"):(match?color("#E8F0E8"):color("#F2F4EF")));
+                edge.setColor(s==selected?color("#246A4A"):color("#A9BBAA"));
+                edge.setStrokeWidth((s==selected?2.2f:0.9f)/zoom);
+                canvas.drawPath(s.path,fill);canvas.drawPath(s.path,edge);
+                if(showLabels) {
+                    label.setColor(s==selected?color("#164C34"):color("#657E6C"));
+                    label.setTextSize(dp(10)/zoom);
+                    canvas.drawText(s.name,s.cx,s.cy,label);
                 }
             }
-            c.restore();
-            text.setTextAlign(Paint.Align.LEFT);text.setTextSize(dp(10));text.setColor(Color.rgb(124,140,129));
-            c.drawText(sectors.size()+" mapped areas",dp(14),getHeight()-dp(14),text);text.setTextAlign(Paint.Align.CENTER);
+            canvas.restore();
         }
-        void select(Sector s){selected=s;showSector(s);invalidate();}
-        void focus(Sector s){selected=s;showSector(s);scale=Math.max(2.0f,Math.min(4.0f,Math.min(getWidth(),getHeight())/Math.max(dp(80),Math.min(getWidth(),getHeight())*.42f)));tx=getWidth()/2f+baseX-scale*(baseX+s.cx*baseScale);ty=getHeight()/2f+baseY-scale*(baseY-s.cy*baseScale);invalidate();}
-        public boolean onTouchEvent(android.view.MotionEvent e){
-            pinch.onTouchEvent(e);
-            if(e.getAction()==MotionEvent.ACTION_DOWN){downX=lastX=e.getX();downY=lastY=e.getY();return true;}
-            if(e.getAction()==MotionEvent.ACTION_MOVE && !pinch.isInProgress()){
-                float dx=e.getX()-lastX,dy=e.getY()-lastY;
-                if(Math.abs(e.getX()-downX)+Math.abs(e.getY()-downY)>dp(5)){tx+=dx;ty+=dy;}
-                lastX=e.getX();lastY=e.getY();invalidate();return true;
-            }
-            if(e.getAction()==MotionEvent.ACTION_UP){
-                if(Math.abs(e.getX()-downX)+Math.abs(e.getY()-downY)<dp(9)){
-                    float x=(e.getX()-(tx-baseX))/scale,y=(e.getY()-(ty-baseY))/scale;
-                    for(int i=sectors.size()-1;i>=0;i--)if(sectors.get(i).region.contains((int)x,(int)y)){select(sectors.get(i));break;}
-                }
-                performClick();return true;
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            scaleDetector.onTouchEvent(e);
+            switch(e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX=lastX=e.getX();downY=lastY=e.getY();moved=false;return true;
+                case MotionEvent.ACTION_POINTER_DOWN: moved=true;return true;
+                case MotionEvent.ACTION_MOVE:
+                    if(!scaleDetector.isInProgress() && e.getPointerCount()==1) {
+                        float dx=e.getX()-lastX,dy=e.getY()-lastY;
+                        if(Math.abs(e.getX()-downX)+Math.abs(e.getY()-downY)>dp(4)) moved=true;
+                        if(moved){panX+=dx;panY+=dy;invalidate();}
+                        lastX=e.getX();lastY=e.getY();
+                    } return true;
+                case MotionEvent.ACTION_UP:
+                    if(!moved && !scaleDetector.isInProgress()) {
+                        float x=(e.getX()-panX)/zoom,y=(e.getY()-panY)/zoom;
+                        for(int i=sectors.size()-1;i>=0;i--) if(sectors.get(i).hit.contains(Math.round(x),Math.round(y))) {
+                            selected=sectors.get(i);showSector(selected);invalidate();break;
+                        }
+                    }
+                    performClick();return true;
+                case MotionEvent.ACTION_CANCEL:return true;
             }
             return true;
         }
-        public boolean performClick(){super.performClick();return true;}
+        @Override public boolean performClick(){super.performClick();return true;}
     }
 }
