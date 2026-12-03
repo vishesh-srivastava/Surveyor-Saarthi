@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
         root.addView(foot);
 
         setContentView(root);
-        root.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars = insets.getSystemWindowInsets(); v.setPadding(dp(18), dp(12)+bars.top, dp(18), dp(8)+bars.bottom); return insets; });
+        root.setOnApplyWindowInsetsListener((v, insets) -> { v.setPadding(dp(18), dp(12)+insets.getSystemWindowInsetTop(), dp(18), dp(8)+insets.getSystemWindowInsetBottom()); return insets; });
         map.load();
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
             c.drawText(sectors.size()+" mapped areas",dp(14),getHeight()-dp(14),text);text.setTextAlign(Paint.Align.CENTER);
         }
         void select(Sector s){selected=s;showSector(s);invalidate();}
-        void focus(Sector s){select(s);float x=tx+s.cx*baseScale,y=ty-s.cy*baseScale;float target=Math.max(2.0f,Math.min(4.0f,Math.min(getWidth(),getHeight())/Math.max(dp(80),Math.min(getWidth(),getHeight())*.42f)));float old=scale;scale=target;tx=getWidth()/2f-(getWidth()/2f-tx)*target/old;ty=getHeight()/2f-(getHeight()/2f-ty)*target/old;float nx=tx-baseX+x*target/old-x,ny=ty-baseY+y*target/old-y;tx+=getWidth()/2f-nx;ty+=getHeight()/2f-ny;invalidate();}
+        void focus(Sector s){selected=s;showSector(s);scale=Math.max(2.0f,Math.min(4.0f,Math.min(getWidth(),getHeight())/Math.max(dp(80),Math.min(getWidth(),getHeight())*.42f)));tx=getWidth()/2f+baseX-scale*(baseX+s.cx*baseScale);ty=getHeight()/2f+baseY-scale*(baseY-s.cy*baseScale);invalidate();}
         public boolean onTouchEvent(android.view.MotionEvent e){
             pinch.onTouchEvent(e);
             if(e.getAction()==MotionEvent.ACTION_DOWN){downX=lastX=e.getX();downY=lastY=e.getY();return true;}
