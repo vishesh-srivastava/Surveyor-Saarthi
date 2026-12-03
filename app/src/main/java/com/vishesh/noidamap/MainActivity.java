@@ -3,6 +3,7 @@ package com.vishesh.noidamap;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.*;
+import android.graphics.Region;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
@@ -154,7 +155,7 @@ public class MainActivity extends Activity {
     }
 
     class Sector {
-        String name; ArrayList<float[]> pts=new ArrayList<>(); Path path=new Path(); float cx,cy;
+        String name; ArrayList<float[]> pts=new ArrayList<>(); Path path=new Path(); Region region=new Region(); float cx,cy;
         Sector(String n){name=n;}
     }
 
@@ -204,7 +205,7 @@ public class MainActivity extends Activity {
             scale=1;tx=pad+(w-(maxX-minX)*baseScale)/2-minX*baseScale;
             ty=pad+(h-(maxY-minY)*baseScale)/2+maxY*baseScale;
             baseX=tx;baseY=ty;
-            for(Sector s:sectors){s.path.reset();for(int i=0;i<s.pts.size();i++){float[] p=s.pts.get(i);float x=tx+p[0]*baseScale,y=ty-p[1]*baseScale;if(i==0)s.path.moveTo(x,y);else s.path.lineTo(x,y);}s.path.close();}
+            for(Sector s:sectors){s.path.reset();for(int i=0;i<s.pts.size();i++){float[] p=s.pts.get(i);float x=tx+p[0]*baseScale,y=ty-p[1]*baseScale;if(i==0)s.path.moveTo(x,y);else s.path.lineTo(x,y);}s.path.close(); RectF bounds=new RectF(); s.path.computeBounds(bounds,true); Region clip=new Region((int)Math.floor(bounds.left)-2,(int)Math.floor(bounds.top)-2,(int)Math.ceil(bounds.right)+2,(int)Math.ceil(bounds.bottom)+2); s.region.setPath(s.path,clip);}
         }
         protected void onSizeChanged(int w,int h,int ow,int oh){if(!sectors.isEmpty())fit();}
         protected void onDraw(Canvas c){
@@ -240,7 +241,7 @@ public class MainActivity extends Activity {
             if(e.getAction()==MotionEvent.ACTION_UP){
                 if(Math.abs(e.getX()-downX)+Math.abs(e.getY()-downY)<dp(9)){
                     float x=(e.getX()-(tx-baseX))/scale,y=(e.getY()-(ty-baseY))/scale;
-                    for(int i=sectors.size()-1;i>=0;i--)if(sectors.get(i).path.contains(x,y)){select(sectors.get(i));break;}
+                    for(int i=sectors.size()-1;i>=0;i--)if(sectors.get(i).region.contains((int)x,(int)y)){select(sectors.get(i));break;}
                 }
                 performClick();return true;
             }
