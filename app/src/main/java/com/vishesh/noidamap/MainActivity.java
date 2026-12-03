@@ -92,7 +92,8 @@ public class MainActivity extends Activity {
         labels.setTextSize(12);
         labels.setTextColor(Color.rgb(75,91,82));
         labels.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(40,105,82)));
-        labels.setChecked(true);
+        labels.setChecked(false);
+        map.showLabels = false;
         mapHeader.addView(labels);
         root.addView(mapHeader);
 
@@ -131,6 +132,7 @@ public class MainActivity extends Activity {
         root.addView(foot);
 
         setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars = insets.getSystemWindowInsets(); v.setPadding(dp(18), dp(12)+bars.top, dp(18), dp(8)+bars.bottom); return insets; });
         map.load();
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
@@ -139,7 +141,8 @@ public class MainActivity extends Activity {
         });
         search.setOnEditorActionListener((v,a,event)->{
             String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
-            for(Sector s:map.sectors) if(s.name.toLowerCase(Locale.ROOT).contains(q)){map.select(s);break;}
+            for(Sector s:map.sectors) if(s.name.toLowerCase(Locale.ROOT).equals(q)){map.focus(s);break;}
+            if(map.selected==null && !q.isEmpty()) for(Sector s:map.sectors) if(s.name.toLowerCase(Locale.ROOT).startsWith(q)){map.focus(s);break;}
             ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
             return true;
         });
@@ -188,7 +191,7 @@ public class MainActivity extends Activity {
                         JSONObject g=f.optJSONObject("geometry"); if(g==null)continue;
                         JSONArray coords=g.optJSONArray("coordinates"); if(coords==null||coords.length()==0)continue;
                         Sector s=new Sector(name);
-                        JSONArray ring=coords.optJSONArray(0); if(ring==null)continue;
+                        JSONArray ring=coords.optJSONArray(0); if(ring!=null && ring.length()>0 && ring.optJSONArray(0)!=null && ring.optJSONArray(0).optJSONArray(0)!=null) ring=ring.optJSONArray(0); if(ring==null)continue;
                         double sx=0,sy=0;int count=0;
                         for(int j=0;j<ring.length();j++){JSONArray xy=ring.getJSONArray(j);float x=(float)xy.getDouble(0),y=(float)xy.getDouble(1);s.pts.add(new float[]{x,y});sx+=x;sy+=y;count++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
                         if(count>0){s.cx=(float)(sx/count);s.cy=(float)(sy/count);sectors.add(s);}
@@ -230,6 +233,7 @@ public class MainActivity extends Activity {
             c.drawText(sectors.size()+" mapped areas",dp(14),getHeight()-dp(14),text);text.setTextAlign(Paint.Align.CENTER);
         }
         void select(Sector s){selected=s;showSector(s);invalidate();}
+        void focus(Sector s){select(s);float x=tx+s.cx*baseScale,y=ty-s.cy*baseScale;float target=Math.max(2.0f,Math.min(4.0f,Math.min(getWidth(),getHeight())/Math.max(dp(80),Math.min(getWidth(),getHeight())*.42f)));float old=scale;scale=target;tx=getWidth()/2f-(getWidth()/2f-tx)*target/old;ty=getHeight()/2f-(getHeight()/2f-ty)*target/old;float nx=tx-baseX+x*target/old-x,ny=ty-baseY+y*target/old-y;tx+=getWidth()/2f-nx;ty+=getHeight()/2f-ny;invalidate();}
         public boolean onTouchEvent(android.view.MotionEvent e){
             pinch.onTouchEvent(e);
             if(e.getAction()==MotionEvent.ACTION_DOWN){downX=lastX=e.getX();downY=lastY=e.getY();return true;}
