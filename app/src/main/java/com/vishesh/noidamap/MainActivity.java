@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
         mp.topMargin=dp(4); mp.bottomMargin=dp(12);
         map.setBackground(round(Color.rgb(250,251,248), 20));
         map.setClipToOutline(true);
+        map.setContentDescription("Interactive map of Noida sector boundaries. Pan, pinch to zoom, and tap a sector to select it.");
         root.addView(map,mp);
         labels.setOnCheckedChangeListener((v, checked)->{map.showLabels=checked;map.invalidate();});
 
