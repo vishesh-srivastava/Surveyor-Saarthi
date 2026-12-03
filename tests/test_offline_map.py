@@ -8,7 +8,7 @@ GRADLE = (ROOT / "app/build.gradle").read_text()
 FEATURES = DATA["features"]
 PROPS = [f.get("properties", {}) for f in FEATURES]
 GEOMS = [f.get("geometry", {}) for f in FEATURES]
-RINGS = [ring for g in GEOMS for poly in (g.get("coordinates") or []) for ring in ([poly[0]] if g.get("type") == "Polygon" and poly else ([poly[0]] if g.get("type") == "MultiPolygon" and poly else []))]
+RINGS = [ring for g in GEOMS for ring in (g.get("coordinates", []) if g.get("type") == "Polygon" else [poly[0] for poly in g.get("coordinates", []) if poly])]
 
 def check_feature_collection(): assert DATA.get("type") == "FeatureCollection"
 def check_minimum_coverage(): assert len(FEATURES) >= 100
